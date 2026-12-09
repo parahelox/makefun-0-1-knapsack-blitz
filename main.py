@@ -1,361 +1,223 @@
 import posix
 
 _TM = """
+from _bisect import bisect_right as br
 from itertools import accumulate
-
-def M(W, uw, uv, ans, br):
-    pairs = sorted(((w << 35) + v for w, v in zip(uw, uv)), reverse=True)
-    mid = len(pairs) >> 1
-    lim = ((W + 1) << 35) - 1
-    vm = (1 << 35) - 1
-    sL = [0]
-    cur = 0
-    for p in pairs[:mid]:
-        cur += p
-        if cur <= lim:
-            sL += [x + p for x in sL]
-        else:
-            c = br(sL, lim - p)
-            if c:
-                sL += [x + p for x in sL[:c]]
-        if len(sL) > 2:
-            sL.sort()
-    sR = [0]
-    cur = 0
-    for p in pairs[mid:]:
-        cur += p
-        if cur <= lim:
-            sR += [x + p for x in sR]
-        else:
-            c = br(sR, lim - p)
-            if c:
-                sR += [x + p for x in sR[:c]]
-        if len(sR) > 2:
-            sR.sort()
-    rv = list(accumulate([x & vm for x in sR], max))
-    bv = -1
-    j = len(sR) - 1
-    rvj = rv[j]
-    for x in sL:
-        lv = x & vm
-        if lv > bv:
-            bv = lv
-            if lv + rvj > ans:
-                rem = lim + lv - x
-                if sR[j] > rem:
-                    while sR[j] > rem:
-                        j -= 1
-                    rvj = rv[j]
-                    if lv + rvj <= ans:
-                        continue
-                ans = lv + rvj
-    return ans
+def M(W,uw,uv,ans):
+ ps=sorted(((w<<35)+v for w,v in zip(uw,uv)),reverse=True)
+ m=len(ps)>>1;lim=((W+1)<<35)-1;vm=(1<<35)-1
+ sL=[0];c=0
+ for p in ps[:m]:
+  c+=p
+  if c<=lim:sL+=[x+p for x in sL]
+  else:
+   k=br(sL,lim-p)
+   if k:sL+=[x+p for x in sL[:k]]
+  if len(sL)>2:sL.sort()
+ sR=[0];c=0
+ for p in ps[m:]:
+  c+=p
+  if c<=lim:sR+=[x+p for x in sR]
+  else:
+   k=br(sR,lim-p)
+   if k:sR+=[x+p for x in sR[:k]]
+  if len(sR)>2:sR.sort()
+ rv=list(accumulate([x&vm for x in sR],max))
+ bv=-1;j=len(sR)-1;rj=rv[j]
+ for x in sL:
+  lv=x&vm
+  if lv>bv:
+   bv=lv
+   if lv+rj>ans:
+    r=lim+lv-x
+    if sR[j]>r:
+     while sR[j]>r:j-=1
+     rj=rv[j]
+     if lv+rj<=ans:continue
+    ans=lv+rj
+ return ans
 """
 
-_TB = """
-from _bisect import bisect_right
+_T2 = """
+_m=None
+def _sc(W,uw,uv,sv):
+ b=(sv.bit_length()+8)>>3;B=b<<3;m=B-1
+ o=int.from_bytes((1).to_bytes(b,'little')*(W+1),'little');g=o<<m;x=0
+ for w,v in zip(uw,uv):
+  y=(x+v*o)>>(w*B);d=(x|g)-y;h=d&g;x=y+(d&(h-(h>>m)))
+ return x&((1<<m)-1)
+def _sv(W,uw,uv,sv):
+ f=W+1;b=(((W<<1)+2).bit_length()+8)>>3;B=b<<3;m=B-1;t=sv+1
+ o=int.from_bytes((1).to_bytes(b,'little')*t,'little');g=o<<m;a=(1<<(t*B))-1;ia=f*o;x=ia-f
+ for w,v in zip(uw,uv):
+  y=(((x+w*o)<<(v*B))&a)|(ia>>((t-v)*B));d=(x|g)-y;h=d&g;x=x-(d&(h-(h>>m)))
+ return (((((ia-o)|g)-x)&g).bit_length()-1)//B
+def C(W,swa,sva,b,best,r0,wb0,vb0,tm):
+ global _m
+ n=len(swa);pvb=sum(sva[:b])
+ ms=pvb*wb0+r0*vb0-(best+1)*wb0
+ if ms<0:return best
+ fv=0;rw=W;cwl=[];cvl=[];aw=cwl.append;av=cvl.append
+ for i in range(b):
+  wi=swa[i];vi=sva[i]
+  if vi*wb0-wi*vb0>ms:rw-=wi;fv+=vi
+  else:aw(wi);av(vi)
+ for i in range(b,n):
+  wi=swa[i]
+  if wi<=rw:
+   vi=sva[i]
+   if wi*vb0-vi*wb0<=ms:aw(wi);av(vi)
+ nc=len(cwl)
+ if not(nc and rw):return fv if fv>best else best
+ csw=sum(cwl);csv=sum(cvl)
+ if csw<=rw:
+  tot=fv+csv
+  return tot if tot>best else best
+ cb=best-fv
+ if cb<0:cb=0
+ if nc<=30 and nc*rw>120000 and nc*csv>120000:
+  if _m is None:ns={};exec(tm,ns);_m=ns['M']
+  r=fv+_m(rw,cwl,cvl,cb)
+  return r if r>best else best
+ if nc*rw<=2000000 and (nc*csv>2000000 or rw<=csv):
+  r=fv+_sc(rw,cwl,cvl,csv)
+  return r if r>best else best
+ if nc*csv<=2000000:
+  r=fv+_sv(rw,cwl,cvl,csv)
+  return r if r>best else best
+ if _m is None:ns={};exec(tm,ns);_m=ns['M']
+ r=fv+_m(rw,cwl,cvl,cb)
+ return r if r>best else best
+"""
 
-_mitm = None
-_o40 = 0
-
-def _scap(W, uw, uv, sv):
-    bb = (sv.bit_length() + 8) >> 3
-    B = bb << 3
-    bm = B - 1
-    ones = int.from_bytes((1).to_bytes(bb, 'little') * (W + 1), 'little')
-    gd = ones << bm
-    x = 0
-    for w, v in zip(uw, uv):
-        y = (x + v * ones) >> (w * B)
-        d = (x | gd) - y
-        g = d & gd
-        x = y + (d & (g - (g >> bm)))
-    return x & ((1 << bm) - 1)
-
-def _sval(W, uw, uv, sv):
-    inf = W + 1
-    bb = (((W << 1) + 2).bit_length() + 8) >> 3
-    B = bb << 3
-    bm = B - 1
-    tl = sv + 1
-    ones = int.from_bytes((1).to_bytes(bb, 'little') * tl, 'little')
-    gd = ones << bm
-    am = (1 << (tl * B)) - 1
-    ia = inf * ones
-    x = ia - inf
-    for w, v in zip(uw, uv):
-        y = (((x + w * ones) << (v * B)) & am) | (ia >> ((tl - v) * B))
-        d = (x | gd) - y
-        g = d & gd
-        x = x - (d & (g - (g >> bm)))
-    f = (((ia - ones) | gd) - x) & gd
-    return (f.bit_length() - 1) // B
-
-def B(nums, p, end, N, W, ws, tm_src):
-    global _mitm, _o40
-    if W <= 1024 and N > (W << 3):
-        vs = nums[p + 1:end:2]
-        hw = W >> 1
-        bs = [[] for _ in range(hw + 1)]
-        bl = [0] * (W + 1)
-        for w, v in zip(ws, vs):
-            if w <= hw:
-                if v:
-                    bs[w].append(v)
-            elif w <= W and v > bl[w]:
-                bl[w] = v
-        uw = []
-        uv = []
-        for w in range(1, hw + 1):
-            bw = bs[w]
-            if bw:
-                cap = W // w
-                if len(bw) > cap:
-                    bw.sort(reverse=True)
-                    bw = bw[:cap]
-                uw.extend([w] * len(bw))
-                uv.extend(bw)
-        for w in range(hw + 1, W + 1):
-            if bl[w]:
-                uw.append(w)
-                uv.append(bl[w])
-        if not uw:
-            return 0
-        sw = sum(uw)
-        sv = sum(uv)
-        if sw <= W:
-            return sv
-    else:
-        uw = []
-        uv = []
-        aw = uw.append
-        av = uv.append
-        sw = sv = 0
-        if N > 256 and max(ws) > W:
-            for off in range(p, end, 2):
-                w = nums[off]
-                if w <= W:
-                    v = nums[off + 1]
-                    if v:
-                        aw(w)
-                        av(v)
-                        sw += w
-                        sv += v
-        else:
-            vs = nums[p + 1:end:2]
-            if max(ws) <= W and min(vs) > 0:
-                uw = ws
-                uv = vs
-                sw = sum(ws)
-                sv = sum(vs)
-            else:
-                for w, v in zip(ws, vs):
-                    if w <= W and v:
-                        aw(w)
-                        av(v)
-                        sw += w
-                        sv += v
-        if not uw:
-            return 0
-        if sw <= W:
-            return sv
-
-    n = len(uw)
-    if W <= 64 and n <= 500:
-        if not _o40:
-            _o40 = int.from_bytes(b'\\x01\\x00\\x00\\x00\\x00' * 65, 'little')
-        ones = _o40 >> ((64 - W) * 40)
-        gd = ones << 39
-        x = 0
-        for w, v in zip(uw, uv):
-            y = (x + v * ones) >> (w * 40)
-            d = (x | gd) - y
-            g = d & gd
-            x = y + (d & (g - (g >> 39)))
-        return x & 0x7FFFFFFFFF
-
-    if n > 80 and n * W > 2000000:
-        vmax = max(uv)
-        if vmax <= 32:
-            vb = [[] for _ in range(vmax + 1)]
-            for w, v in zip(uw, uv):
-                vb[v].append(w)
-            uw = []
-            uv = []
-            sw = sv = 0
-            for v in range(1, vmax + 1):
-                bv = vb[v]
-                if bv:
-                    bv.sort()
-                    acc = 0
-                    for w in bv:
-                        acc += w
-                        if acc <= W:
-                            uw.append(w)
-                            uv.append(v)
-                            sw += w
-                            sv += v
-                        else:
-                            break
-            n = len(uw)
-            if sw <= W:
-                return sv
-
-    if W < 2097152:
-        pk = [((((v << 43) // w) << 53) | (w << 32) | v) for w, v in zip(uw, uv)]
-        wm = 0x1FFFFF
-    else:
-        pk = [((((v << 120) // w) << 92) | (w << 32) | v) for w, v in zip(uw, uv)]
-        wm = 0xFFFFFFFFFFFFFFF
-    pk.sort(reverse=True)
-
-    swa = [0] * n
-    sva = [0] * n
-    pw = [0] * (n + 1)
-    pv = [0] * (n + 1)
-    cw = cv = 0
-    for idx, x in enumerate(pk):
-        v = x & 0xFFFFFFFF
-        w = (x >> 32) & wm
-        swa[idx] = w
-        sva[idx] = v
-        cw += w
-        cv += v
-        pw[idx + 1] = cw
-        pv[idx + 1] = cv
-    if cw <= W:
-        return cv
-
-    b = bisect_right(pw, W) - 1
-    best = pv[b]
-    r0 = W - pw[b]
-    for idx in range(b + 1, n):
-        if swa[idx] <= r0:
-            cand = pv[b] + sva[idx]
-            if cand > best:
-                best = cand
-            break
-    if b > 0 and r0 + swa[b - 1] >= swa[b]:
-        cand = pv[b] - sva[b - 1] + sva[b]
-        if cand > best:
-            best = cand
-
-    wb0 = swa[b]
-    vb0 = sva[b]
-    u_ex0 = pv[b] if b + 1 == n else pv[b] + (r0 * sva[b + 1]) // swa[b + 1]
-    wbp = swa[b - 1]
-    vbp = sva[b - 1]
-    u_in0 = pv[b] + vb0 - ((wb0 - r0) * vbp + wbp - 1) // wbp
-    if best >= (u_ex0 if u_ex0 >= u_in0 else u_in0):
-        return best
-
-    lim_nd = 220 if n <= 30 else 140
-    nodes = 0
-    aborted = False
-
-    def dfs(i, rem, cur_v):
-        nonlocal best, nodes, aborted
-        k = bisect_right(pw, pw[i] + rem, i) - 1
-        if k == n:
-            nv = cur_v + pv[n] - pv[i]
-            if nv > best:
-                best = nv
-            return
-        pwi = pw[i]
-        pvi = pv[i]
-        svh = cur_v + pv[k] - pvi
-        r = rem - (pw[k] - pwi)
-        if svh > best:
-            best = svh
-        if k + 1 < n and swa[k + 1] <= r:
-            nv2 = svh + sva[k + 1]
-            if nv2 > best:
-                best = nv2
-        u_ex = svh if k + 1 == n else svh + (r * sva[k + 1]) // swa[k + 1]
-        if k > i:
-            wb = swa[k - 1]
-            vb = sva[k - 1]
-            u_in = svh + sva[k] - ((swa[k] - r) * vb + wb - 1) // wb
-            ub = u_ex if u_ex >= u_in else u_in
-        else:
-            ub = u_ex
-        if ub <= best:
-            return
-        nodes += 1
-        if nodes > lim_nd:
-            aborted = True
-            return
-        if k + 1 < n and u_ex > best:
-            dfs(k + 1, r, svh)
-            if aborted:
-                return
-        for j in range(k - 1, i - 1, -1):
-            nr = rem - (pw[j] - pwi)
-            ncv = cur_v + (pv[j] - pvi)
-            if ncv + (nr * sva[j + 1]) // swa[j + 1] > best:
-                dfs(j + 1, nr, ncv)
-                if aborted:
-                    return
-
-    dfs(0, W, 0)
-    if not aborted:
-        return best
-
-    ms = pv[b] * wb0 + r0 * vb0 - (best + 1) * wb0
-    if ms < 0:
-        return best
-
-    fv = 0
-    rw = W
-    cwl = []
-    cvl = []
-    acw = cwl.append
-    acv = cvl.append
-    for i in range(b):
-        wi = swa[i]
-        vi = sva[i]
-        if vi * wb0 - wi * vb0 > ms:
-            rw -= wi
-            fv += vi
-        else:
-            acw(wi)
-            acv(vi)
-    for i in range(b, n):
-        wi = swa[i]
-        if wi <= rw:
-            vi = sva[i]
-            if wi * vb0 - vi * wb0 <= ms:
-                acw(wi)
-                acv(vi)
-
-    nc = len(cwl)
-    if not (nc and rw):
-        return fv if fv > best else best
-    csw = sum(cwl)
-    csv = sum(cvl)
-    if csw <= rw:
-        tot = fv + csv
-        return tot if tot > best else best
-    cb = best - fv
-    if cb < 0:
-        cb = 0
-    if nc <= 30 and nc * rw > 120000 and nc * csv > 120000:
-        if _mitm is None:
-            ns = {}
-            exec(tm_src, ns)
-            _mitm = ns['M']
-        return fv + _mitm(rw, cwl, cvl, cb, bisect_right)
-    if nc * rw <= 2000000 and (nc * csv > 2000000 or rw <= csv):
-        res = _scap(rw, cwl, cvl, csv)
-        return fv + (res if res > cb else cb)
-    if nc * csv <= 2000000:
-        res = _sval(rw, cwl, cvl, csv)
-        return fv + (res if res > cb else cb)
-    if _mitm is None:
-        ns = {}
-        exec(tm_src, ns)
-        _mitm = ns['M']
-    return fv + _mitm(rw, cwl, cvl, cb, bisect_right)
+_T1 = """
+_c2=None;_o40=0
+def B(nums,p,end,N,W,ws,t2,tm):
+ global _c2,_o40
+ if W<=1024 and N>(W<<3):
+  hw=W>>1;bs=[[] for _ in range(hw+1)];bl=[0]*(W+1)
+  for w,v in zip(ws,nums[p+1:end:2]):
+   if w<=hw:
+    if v:bs[w].append(v)
+   elif w<=W and v>bl[w]:bl[w]=v
+  uw=[];uv=[]
+  for w in range(1,hw+1):
+   bw=bs[w]
+   if bw:
+    c=W//w
+    if len(bw)>c:bw.sort(reverse=True);bw=bw[:c]
+    uw.extend([w]*len(bw));uv.extend(bw)
+  for w in range(hw+1,W+1):
+   if bl[w]:uw.append(w);uv.append(bl[w])
+  if not uw:return 0
+  if sum(uw)<=W:return sum(uv)
+  if W<=64 and len(uw)<=500:
+   if not _o40:_o40=int.from_bytes(b'\\x01\\x00\\x00\\x00\\x00'*65,'little')
+   o=_o40>>((64-W)*40);g=o<<39;x=0
+   for w,v in zip(uw,uv):
+    y=(x+v*o)>>(w*40);d=(x|g)-y;h=d&g;x=y+(d&(h-(h>>39)))
+   return x&0x7FFFFFFFFF
+  it=[(v/w,w,v) for w,v in zip(uw,uv)]
+ elif W<2097152:
+  if N>256 and max(ws)>W:
+   it=[];ap=it.append
+   for o in range(p,end,2):
+    w=nums[o]
+    if w<=W:
+     v=nums[o+1]
+     if v:ap((v/w,w,v))
+  else:
+   it=[(v/w,w,v) for w,v in zip(ws,nums[p+1:end:2]) if w<=W and v]
+  if not it:return 0
+ else:
+  uw=[];uv=[];aw=uw.append;av=uv.append;sw=sv=0
+  for w,v in zip(ws,nums[p+1:end:2]):
+   if w<=W and v:aw(w);av(v);sw+=w;sv+=v
+  if not uw:return 0
+  if sw<=W:return sv
+  n=len(uw)
+  if n>80:
+   vm=max(uv)
+   if vm<=32:
+    vb=[[] for _ in range(vm+1)]
+    for w,v in zip(uw,uv):vb[v].append(w)
+    uw=[];uv=[];sw=sv=0
+    for v in range(1,vm+1):
+     bv=vb[v]
+     if bv:
+      bv.sort();ac=0
+      for w in bv:
+       ac+=w
+       if ac<=W:uw.append(w);uv.append(v);sw+=w;sv+=v
+       else:break
+    if sw<=W:return sv
+  it=[(((v<<120)//w),w,v) for w,v in zip(uw,uv)]
+ n=len(it)
+ if n<=10:
+  s=[(0,0)]
+  for _,w,v in it:s+=[(xw+w,xv+v) for xw,xv in s if xw+w<=W]
+  return max(v for _,v in s)
+ it.sort(reverse=True)
+ swa=[0]*n;sva=[0]*n;pw=[0]*(n+1);pv=[0]*(n+1);cw=cv=0
+ for i,(_,w,v) in enumerate(it):
+  swa[i]=w;sva[i]=v;cw+=w;cv+=v;pw[i+1]=cw;pv[i+1]=cv
+ if cw<=W:return cv
+ n1=n+1;lo=0;hi=n1
+ while lo<hi:
+  md=(lo+hi)>>1
+  if W<pw[md]:hi=md
+  else:lo=md+1
+ b=lo-1;best=pv[b];r0=W-pw[b]
+ for i in range(b+1,n):
+  if swa[i]<=r0:
+   if best+sva[i]>best:best+=sva[i]
+   break
+ if b>0 and r0+swa[b-1]>=swa[b]:
+  c=pv[b]-sva[b-1]+sva[b]
+  if c>best:best=c
+ wb0=swa[b];vb0=sva[b]
+ u0=pv[b] if b+1==n else pv[b]+(r0*sva[b+1])//swa[b+1]
+ wp=swa[b-1];vp=sva[b-1]
+ ui=pv[b]+vb0-((wb0-r0)*vp+wp-1)//wp
+ if best>=(u0 if u0>=ui else ui):return best
+ lim=220 if n<=30 else 140;nd=0;ab=False
+ def dfs(i,rem,cv):
+  nonlocal best,nd,ab
+  pwi=pw[i];tg=pwi+rem;lo=i+1;hi=n1
+  while lo<hi:
+   md=(lo+hi)>>1
+   if tg<pw[md]:hi=md
+   else:lo=md+1
+  k=lo-1
+  if k==n:
+   nv=cv+pv[n]-pv[i]
+   if nv>best:best=nv
+   return
+  pvi=pv[i];sh=cv+pv[k]-pvi;r=rem-(pw[k]-pwi)
+  if sh>best:best=sh
+  if k+1<n and swa[k+1]<=r:
+   nv=sh+sva[k+1]
+   if nv>best:best=nv
+  ue=sh if k+1==n else sh+(r*sva[k+1])//swa[k+1]
+  if k>i:
+   wb=swa[k-1];vb=sva[k-1];uin=sh+sva[k]-((swa[k]-r)*vb+wb-1)//wb
+   ub=ue if ue>=uin else uin
+  else:ub=ue
+  if ub<=best:return
+  nd+=1
+  if nd>lim:ab=True;return
+  if k+1<n and ue>best:
+   dfs(k+1,r,sh)
+   if ab:return
+  for j in range(k-1,i-1,-1):
+   nr=rem-(pw[j]-pwi);ncv=cv+(pv[j]-pvi)
+   if ncv+(nr*sva[j+1])//swa[j+1]>best:
+    dfs(j+1,nr,ncv)
+    if ab:return
+ dfs(0,W,0)
+ if not ab:return best
+ if _c2 is None:ns={};exec(t2,ns);_c2=ns['C']
+ return _c2(W,swa,sva,b,best,r0,wb0,vb0,tm)
 """
 
 
@@ -366,11 +228,10 @@ def run():
             fn = f
             break
     fd = posix.open('/input/' + fn, 0)
-    b = posix.read(fd, 1 << 22)
-    c = posix.read(fd, 1 << 22)
-    if c:
-        ch = [b, c]
-        while c := posix.read(fd, 1 << 22):
+    b = posix.read(fd, 65536)
+    if len(b) == 65536:
+        ch = [b]
+        while c := posix.read(fd, 65536):
             ch.append(c)
         b = b''.join(ch)
     posix.close(fd)
@@ -420,37 +281,44 @@ def run():
                 ans[t] = str(x & 0x7FFF)
                 continue
 
+        if N <= 9:
+            s = [(0, 0)]
+            k = p
+            while k < i:
+                w = nums[k]
+                if w <= W:
+                    v = nums[k + 1]
+                    if v:
+                        s += [(xw + w, xv + v) for xw, xv in s if xw + w <= W]
+                k += 2
+            ans[t] = str(max(v for _, v in s))
+            continue
+
         ws = nums[p:i:2]
         if sum(ws) <= W:
             ans[t] = str(sum(nums[p + 1:i:2]))
             continue
 
         if N >= 4096 and W > 1024:
-            uw = []
-            uv = []
-            aw = uw.append
-            av = uv.append
             sw = sv = 0
+            over = False
             for off in range(p, i, 2):
                 w = nums[off]
                 if w <= W:
-                    v = nums[off + 1]
-                    if v:
-                        aw(w)
-                        av(v)
-                        sw += w
-                        sv += v
-            if not uw:
-                continue
-            if sw <= W:
+                    sw += w
+                    if sw > W:
+                        over = True
+                        break
+                    sv += nums[off + 1]
+            if not over:
                 ans[t] = str(sv)
                 continue
 
         if sb is None:
             ns = {}
-            exec(_TB, ns)
+            exec(_T1, ns)
             sb = ns['B']
-        ans[t] = str(sb(nums, p, i, N, W, ws, _TM))
+        ans[t] = str(sb(nums, p, i, N, W, ws, _T2, _TM))
 
     ob = ('\n'.join(ans) + '\n').encode()
     posix.umask(0)
