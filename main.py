@@ -297,10 +297,9 @@ def B(nums, p, end, N, W, ws, tm_src):
                 if aborted:
                     return
 
-    if n <= 350:
-        dfs(0, W, 0)
-        if not aborted:
-            return best
+    dfs(0, W, 0)
+    if not aborted:
+        return best
 
     ms = pv[b] * wb0 + r0 * vb0 - (best + 1) * wb0
     if ms < 0:
@@ -331,11 +330,12 @@ def B(nums, p, end, N, W, ws, tm_src):
 
     nc = len(cwl)
     if not (nc and rw):
-        return fv
+        return fv if fv > best else best
     csw = sum(cwl)
     csv = sum(cvl)
     if csw <= rw:
-        return fv + csv
+        tot = fv + csv
+        return tot if tot > best else best
     cb = best - fv
     if cb < 0:
         cb = 0
