@@ -39,7 +39,7 @@ def M(W,uw,uv,ans):
 """
 
 _T2 = """
-_m=None;_o40=0
+_m=None;_o40=0;_e1=None
 def _sc(W,uw,uv,sv):
  b=(sv.bit_length()+8)>>3;B=b<<3;m=B-1
  o=int.from_bytes((1).to_bytes(b,'little')*(W+1),'little');g=o<<m;x=0
@@ -88,8 +88,8 @@ def C(W,swa,sva,b,best,r0,wb0,vb0,tm):
  if _m is None:ns={};exec(tm,ns);_m=ns['M']
  r=fv+_m(rw,cwl,cvl,cb)
  return r if r>best else best
-def H(nums,p,end,N,W,ws,eb,tm):
- global _o40
+def H(nums,p,end,N,W,ws,eb,tm,t1=None):
+ global _o40,_e1
  if W<=1024 and N>(W<<3):
   hw=W>>1;bs=[[] for _ in range(hw+1)];bl=[0]*(W+1)
   for w,v in zip(ws,nums[p+1:end:2]):
@@ -113,15 +113,17 @@ def H(nums,p,end,N,W,ws,eb,tm):
    for w,v in zip(uw,uv):
     y=(x+v*o)>>(w*40);d=(x|g)-y;h=d&g;x=y+(d&(h-(h>>39)))
    return x&0x7FFFFFFFFF
+  if eb is None:
+   if _e1 is None:ns={};exec(t1,ns);_e1=ns['E']
+   eb=_e1
   return eb([(v/w,w,v) for w,v in zip(uw,uv)],W,C,tm)
  if W<2097152:
-  it=[];ap=it.append
-  for o in range(p,end,2):
-   w=nums[o]
-   if w<=W:
-    v=nums[o+1]
-    if v:ap((v/w,w,v))
-  return eb(it,W,C,tm) if it else 0
+  it=[(v/w,w,v) for w,v in zip(ws,nums[p+1:end:2]) if w<=W and v]
+  if not it:return 0
+  if eb is None:
+   if _e1 is None:ns={};exec(t1,ns);_e1=ns['E']
+   eb=_e1
+  return eb(it,W,C,tm)
  uw=[];uv=[];aw=uw.append;av=uv.append;sw=sv=0
  for w,v in zip(ws,nums[p+1:end:2]):
   if w<=W and v:aw(w);av(v);sw+=w;sv+=v
@@ -142,13 +144,16 @@ def H(nums,p,end,N,W,ws,eb,tm):
       if ac<=W:uw.append(w);uv.append(v);sw+=w;sv+=v
       else:break
    if sw<=W:return sv
+ if eb is None:
+  if _e1 is None:ns={};exec(t1,ns);_e1=ns['E']
+  eb=_e1
  return eb([(((v<<120)//w),w,v) for w,v in zip(uw,uv)],W,C,tm)
 """
 
 _T1 = """
-_c2=None;_h2=None
+_c2=None
 def E(it,W,cf,tm,t2=None):
- global _c2,_h2
+ global _c2
  n=len(it)
  if n<=9:
   s=[(0,0)]
@@ -170,11 +175,8 @@ def E(it,W,cf,tm,t2=None):
  if b and r0+swa[b-1]>=swa[b]:
   c=pv[b]-sva[b-1]+sva[b]
   if c>best:best=c
- wb0=swa[b];vb0=sva[b]
- u0=pv[b] if b+1==n else pv[b]+r0*sva[b+1]//swa[b+1]
- wp=swa[b-1];vp=sva[b-1]
- ui=pv[b]+vb0-((wb0-r0)*vp+wp-1)//wp
- if best>=(u0 if u0>=ui else ui):return best
+ wb0=swa[b];vb0=sva[b];wp=swa[b-1];vp=sva[b-1]
+ if not(b+1<n and r0*sva[b+1]>=(best-pv[b]+1)*swa[b+1]) and (wb0-r0)*vp>(pv[b]+vb0-best-1)*wp:return best
  lim=220 if n<=30 else 140;nd=0;ab=False
  def dfs(i,rem,cv):
   nonlocal best,nd,ab
@@ -191,35 +193,24 @@ def E(it,W,cf,tm,t2=None):
   pvi=pv[i];sh=cv+pv[k]-pvi;r=rem-(pw[k]-pwi)
   if sh>best:best=sh
   if k+1<n and swa[k+1]<=r and sh+sva[k+1]>best:best=sh+sva[k+1]
-  ue=sh if k+1==n else sh+r*sva[k+1]//swa[k+1]
-  ub=ue
-  if k>i:
-   wb=swa[k-1];vb=sva[k-1];uin=sh+sva[k]-((swa[k]-r)*vb+wb-1)//wb
-   if uin>ub:ub=uin
-  if ub<=best:return
+  ue=k+1<n and r*sva[k+1]>=(best-sh+1)*swa[k+1]
+  if not ue and not(k>i and (swa[k]-r)*sva[k-1]<=(sh+sva[k]-best-1)*swa[k-1]):return
   nd+=1
   if nd>lim:ab=True;return
-  if k+1<n and ue>best:
+  if ue:
    dfs(k+1,r,sh)
    if ab:return
   for j in range(k-1,i-1,-1):
    nr=rem-(pw[j]-pwi);ncv=cv+(pv[j]-pvi)
-   if ncv+nr*sva[j+1]//swa[j+1]>best:
+   if nr*sva[j+1]>=(best-ncv+1)*swa[j+1]:
     dfs(j+1,nr,ncv)
     if ab:return
  dfs(0,W,0)
  if not ab:return best
  if cf is None:
-  if _c2 is None:ns={};exec(t2,ns);_c2=ns['C'];_h2=ns['H']
+  if _c2 is None:ns={};exec(t2,ns);_c2=ns['C']
   cf=_c2
  return cf(W,swa,sva,b,best,r0,wb0,vb0,tm)
-def B(nums,p,end,N,W,ws,t2,tm):
- global _c2,_h2
- if N<=256 and W<2097152 and N<=(W<<3):
-  it=[(v/w,w,v) for w,v in zip(ws,nums[p+1:end:2]) if w<=W and v]
-  return E(it,W,None,tm,t2) if it else 0
- if _h2 is None:ns={};exec(t2,ns);_c2=ns['C'];_h2=ns['H']
- return _h2(nums,p,end,N,W,ws,E,tm)
 """
 
 
@@ -243,7 +234,8 @@ def run():
     ans = ['0'] * T
     o16 = 0
     c16 = None
-    sb = None
+    se = None
+    sh = None
 
     for t in range(T):
         N = nums[i]
@@ -315,11 +307,22 @@ def run():
                 ans[t] = str(sv)
                 continue
 
-        if sb is None:
+        if N <= 256 and W < 2097152 and N <= (W << 3):
+            it = [(v / w, w, v) for w, v in zip(ws, nums[p + 1:i:2]) if w <= W and v]
+            if not it:
+                continue
+            if se is None:
+                ns = {}
+                exec(_T1, ns)
+                se = ns['E']
+            ans[t] = str(se(it, W, None, _TM, _T2))
+            continue
+
+        if sh is None:
             ns = {}
-            exec(_T1, ns)
-            sb = ns['B']
-        ans[t] = str(sb(nums, p, i, N, W, ws, _T2, _TM))
+            exec(_T2, ns)
+            sh = ns['H']
+        ans[t] = str(sh(nums, p, i, N, W, ws, se, _TM, _T1))
 
     ob = ('\n'.join(ans) + '\n').encode()
     posix.umask(0)
