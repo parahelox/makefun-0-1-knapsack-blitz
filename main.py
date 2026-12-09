@@ -229,8 +229,9 @@ def run():
             break
     fd = posix.open('/input/' + fn, 0)
     b = posix.read(fd, 65536)
-    if len(b) == 65536:
-        ch = [b]
+    c = posix.read(fd, 65536)
+    if c:
+        ch = [b, c]
         while c := posix.read(fd, 65536):
             ch.append(c)
         b = b''.join(ch)
