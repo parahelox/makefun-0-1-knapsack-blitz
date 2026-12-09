@@ -1,8 +1,62 @@
 import posix
 
-_T2 = """
-from _bisect import bisect_right
+_TM = """
 from itertools import accumulate
+
+def M(W, uw, uv, ans, br):
+    pairs = sorted(((w << 35) + v for w, v in zip(uw, uv)), reverse=True)
+    mid = len(pairs) >> 1
+    lim = ((W + 1) << 35) - 1
+    vm = (1 << 35) - 1
+    sL = [0]
+    cur = 0
+    for p in pairs[:mid]:
+        cur += p
+        if cur <= lim:
+            sL += [x + p for x in sL]
+        else:
+            c = br(sL, lim - p)
+            if c:
+                sL += [x + p for x in sL[:c]]
+        if len(sL) > 2:
+            sL.sort()
+    sR = [0]
+    cur = 0
+    for p in pairs[mid:]:
+        cur += p
+        if cur <= lim:
+            sR += [x + p for x in sR]
+        else:
+            c = br(sR, lim - p)
+            if c:
+                sR += [x + p for x in sR[:c]]
+        if len(sR) > 2:
+            sR.sort()
+    rv = list(accumulate([x & vm for x in sR], max))
+    bv = -1
+    j = len(sR) - 1
+    rvj = rv[j]
+    for x in sL:
+        lv = x & vm
+        if lv > bv:
+            bv = lv
+            if lv + rvj > ans:
+                rem = lim + lv - x
+                if sR[j] > rem:
+                    while sR[j] > rem:
+                        j -= 1
+                    rvj = rv[j]
+                    if lv + rvj <= ans:
+                        continue
+                ans = lv + rvj
+    return ans
+"""
+
+_TB = """
+from _bisect import bisect_right
+
+_mitm = None
+_o40 = 0
 
 def _scap(W, uw, uv, sv):
     bb = (sv.bit_length() + 8) >> 3
@@ -37,53 +91,80 @@ def _sval(W, uw, uv, sv):
     f = (((ia - ones) | gd) - x) & gd
     return (f.bit_length() - 1) // B
 
-def _mitm(W, uw, uv, ans):
-    pairs = sorted(((w << 35) + v for w, v in zip(uw, uv)), reverse=True)
-    mid = len(pairs) >> 1
-    lim = ((W + 1) << 35) - 1
-    vm = (1 << 35) - 1
-    br = bisect_right
-    sL = [0]
-    cur = 0
-    for p in pairs[:mid]:
-        cur += p
-        if cur <= lim:
-            sL += [x + p for x in sL]
+def B(nums, p, end, N, W, ws, tm_src):
+    global _mitm, _o40
+    if W <= 1024 and N > (W << 3):
+        vs = nums[p + 1:end:2]
+        hw = W >> 1
+        bs = [[] for _ in range(hw + 1)]
+        bl = [0] * (W + 1)
+        for w, v in zip(ws, vs):
+            if w <= hw:
+                if v:
+                    bs[w].append(v)
+            elif w <= W and v > bl[w]:
+                bl[w] = v
+        uw = []
+        uv = []
+        for w in range(1, hw + 1):
+            bw = bs[w]
+            if bw:
+                cap = W // w
+                if len(bw) > cap:
+                    bw.sort(reverse=True)
+                    bw = bw[:cap]
+                uw.extend([w] * len(bw))
+                uv.extend(bw)
+        for w in range(hw + 1, W + 1):
+            if bl[w]:
+                uw.append(w)
+                uv.append(bl[w])
+        if not uw:
+            return 0
+        sw = sum(uw)
+        sv = sum(uv)
+        if sw <= W:
+            return sv
+    else:
+        uw = []
+        uv = []
+        aw = uw.append
+        av = uv.append
+        sw = sv = 0
+        if N > 256 and max(ws) > W:
+            for off in range(p, end, 2):
+                w = nums[off]
+                if w <= W:
+                    v = nums[off + 1]
+                    if v:
+                        aw(w)
+                        av(v)
+                        sw += w
+                        sv += v
         else:
-            c = br(sL, lim - p)
-            if c:
-                sL += [x + p for x in sL[:c]]
-        sL.sort()
-    sR = [0]
-    cur = 0
-    for p in pairs[mid:]:
-        cur += p
-        if cur <= lim:
-            sR += [x + p for x in sR]
-        else:
-            c = br(sR, lim - p)
-            if c:
-                sR += [x + p for x in sR[:c]]
-        sR.sort()
-    rv = list(accumulate((x & vm for x in sR), max))
-    bv = -1
-    j = len(sR) - 1
-    for x in sL:
-        lv = x & vm
-        if lv > bv:
-            bv = lv
-            rem = lim + lv - x
-            while sR[j] > rem:
-                j -= 1
-            cand = lv + rv[j]
-            if cand > ans:
-                ans = cand
-    return ans
+            vs = nums[p + 1:end:2]
+            if max(ws) <= W and min(vs) > 0:
+                uw = ws
+                uv = vs
+                sw = sum(ws)
+                sv = sum(vs)
+            else:
+                for w, v in zip(ws, vs):
+                    if w <= W and v:
+                        aw(w)
+                        av(v)
+                        sw += w
+                        sv += v
+        if not uw:
+            return 0
+        if sw <= W:
+            return sv
 
-def S(W, uw, uv, sw, sv, o40):
     n = len(uw)
     if W <= 64 and n <= 500:
-        ones = o40 >> ((64 - W) * 40)
+        if not _o40:
+            _o40 = int.from_bytes(b'\\x01\\x00\\x00\\x00\\x00' * 65, 'little')
+        ones = _o40 >> ((64 - W) * 40)
         gd = ones << 39
         x = 0
         for w, v in zip(uw, uv):
@@ -101,6 +182,7 @@ def S(W, uw, uv, sw, sv, o40):
                 vb[v].append(w)
             uw = []
             uv = []
+            sw = sv = 0
             for v in range(1, vmax + 1):
                 bv = vb[v]
                 if bv:
@@ -111,11 +193,11 @@ def S(W, uw, uv, sw, sv, o40):
                         if acc <= W:
                             uw.append(w)
                             uv.append(v)
+                            sw += w
+                            sv += v
                         else:
                             break
             n = len(uw)
-            sw = sum(uw)
-            sv = sum(uv)
             if sw <= W:
                 return sv
 
@@ -258,14 +340,22 @@ def S(W, uw, uv, sw, sv, o40):
     if cb < 0:
         cb = 0
     if nc <= 30 and nc * rw > 120000 and nc * csv > 120000:
-        return fv + _mitm(rw, cwl, cvl, cb)
+        if _mitm is None:
+            ns = {}
+            exec(tm_src, ns)
+            _mitm = ns['M']
+        return fv + _mitm(rw, cwl, cvl, cb, bisect_right)
     if nc * rw <= 2000000 and (nc * csv > 2000000 or rw <= csv):
         res = _scap(rw, cwl, cvl, csv)
         return fv + (res if res > cb else cb)
     if nc * csv <= 2000000:
         res = _sval(rw, cwl, cvl, csv)
         return fv + (res if res > cb else cb)
-    return fv + _mitm(rw, cwl, cvl, cb)
+    if _mitm is None:
+        ns = {}
+        exec(tm_src, ns)
+        _mitm = ns['M']
+    return fv + _mitm(rw, cwl, cvl, cb, bisect_right)
 """
 
 
@@ -289,8 +379,9 @@ def run():
     T = nums[0]
     i = 1
     ans = ['0'] * T
-    o40 = 0
-    s2 = None
+    o16 = 0
+    c16 = None
+    sb = None
 
     for t in range(T):
         N = nums[i]
@@ -300,10 +391,16 @@ def run():
         if not (N and W):
             continue
         if N <= 16 and W <= 64:
-            if not o40:
-                o40 = int.from_bytes(b'\x01\x00\x00\x00\x00' * 65, 'little')
-            ones = o40 >> ((64 - W) * 40)
-            gd = ones << 39
+            if not o16:
+                o16 = int.from_bytes(b'\x01\x00' * 65, 'little')
+                c16 = [None] * 65
+            pair = c16[W]
+            if pair is None:
+                ones = o16 >> ((64 - W) << 4)
+                gd = ones << 15
+                c16[W] = (ones, gd)
+            else:
+                ones, gd = pair
             x = 0
             k = p
             while k < i:
@@ -311,96 +408,53 @@ def run():
                 if w <= W:
                     v = nums[k + 1]
                     if v:
-                        y = (x + v * ones) >> (w * 40)
+                        if v >= 2048:
+                            x = -1
+                            break
+                        y = (x + v * ones) >> (w << 4)
                         d = (x | gd) - y
                         g = d & gd
-                        x = y + (d & (g - (g >> 39)))
+                        x = y + (d & (g - (g >> 15)))
                 k += 2
-            ans[t] = str(x & 0x7FFFFFFFFF)
-            continue
+            if x >= 0:
+                ans[t] = str(x & 0x7FFF)
+                continue
 
         ws = nums[p:i:2]
-        sw = sum(ws)
-        if sw <= W:
+        if sum(ws) <= W:
             ans[t] = str(sum(nums[p + 1:i:2]))
             continue
 
-        if W <= 1024 and N > (W << 3):
-            vs = nums[p + 1:i:2]
-            hw = W >> 1
-            bs = [[] for _ in range(hw + 1)]
-            bl = [0] * (W + 1)
-            for w, v in zip(ws, vs):
-                if w <= hw:
-                    if v:
-                        bs[w].append(v)
-                elif w <= W and v > bl[w]:
-                    bl[w] = v
-            uw = []
-            uv = []
-            for w in range(1, hw + 1):
-                bw = bs[w]
-                if bw:
-                    cap = W // w
-                    if len(bw) > cap:
-                        bw.sort(reverse=True)
-                        bw = bw[:cap]
-                    uw.extend([w] * len(bw))
-                    uv.extend(bw)
-            for w in range(hw + 1, W + 1):
-                if bl[w]:
-                    uw.append(w)
-                    uv.append(bl[w])
-            if not uw:
-                continue
-            sw = sum(uw)
-            sv = sum(uv)
-            if sw <= W:
-                ans[t] = str(sv)
-                continue
-        else:
+        if N >= 4096 and W > 1024:
             uw = []
             uv = []
             aw = uw.append
             av = uv.append
-            if N > 256 and max(ws) > W:
-                for off in range(p, i, 2):
-                    w = nums[off]
-                    if w <= W:
-                        v = nums[off + 1]
-                        if v:
-                            aw(w)
-                            av(v)
-            else:
-                vs = nums[p + 1:i:2]
-                if max(ws) <= W and min(vs) > 0:
-                    uw = ws
-                    uv = vs
-                else:
-                    for w, v in zip(ws, vs):
-                        if w <= W and v:
-                            aw(w)
-                            av(v)
+            sw = sv = 0
+            for off in range(p, i, 2):
+                w = nums[off]
+                if w <= W:
+                    v = nums[off + 1]
+                    if v:
+                        aw(w)
+                        av(v)
+                        sw += w
+                        sv += v
             if not uw:
                 continue
-            sw = sum(uw)
-            sv = sum(uv)
             if sw <= W:
                 ans[t] = str(sv)
                 continue
 
-        if s2 is None:
-            if not o40:
-                o40 = int.from_bytes(b'\x01\x00\x00\x00\x00' * 65, 'little')
+        if sb is None:
             ns = {}
-            exec(_T2, ns)
-            s2 = ns['S']
-        ans[t] = str(s2(W, uw, uv, sw, sv, o40))
+            exec(_TB, ns)
+            sb = ns['B']
+        ans[t] = str(sb(nums, p, i, N, W, ws, _TM))
 
     ob = ('\n'.join(ans) + '\n').encode()
-    op = '/output/' + fn[:-3] + '.out'
     posix.umask(0)
-    ofd = posix.open(op, 577, 420)
+    ofd = posix.open('/output/' + fn[:-3] + '.out', 577, 420)
     mv = memoryview(ob)
     tot = len(ob)
     off = 0
