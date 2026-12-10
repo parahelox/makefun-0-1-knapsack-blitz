@@ -1,8 +1,11 @@
 import posix
 
 _R = """
-def _sc(W, uw, uv, sv):
- b = (sv.bit_length() + 8) >> 3
+def _sc(W, uw, uv, sv, ub):
+ mv = ub + max(uv)
+ if sv < mv:
+  mv = sv
+ b = (mv.bit_length() + 8) >> 3
  B = b << 3
  m = B - 1
  o = int.from_bytes((1).to_bytes(b, 'little') * (W + 1), 'little')
@@ -14,8 +17,8 @@ def _sc(W, uw, uv, sv):
   x = y + (d & (h - (h >> m)))
  return x & ((1 << m) - 1)
 
-def _sv(W, uw, uv, sv):
- f, t = W + 1, sv + 1
+def _sv(W, uw, uv, ub):
+ f, t = W + 1, ub + 1
  b = (((W << 1) + 2).bit_length() + 8) >> 3
  B = b << 3
  m = B - 1
@@ -23,10 +26,11 @@ def _sv(W, uw, uv, sv):
  g, a, ia = o << m, (1 << (t * B)) - 1, f * o
  x = ia - f
  for w, v in zip(uw, uv):
-  y = (((x + w * o) << (v * B)) & a) | (ia >> ((t - v) * B))
-  d = (x | g) - y
-  h = d & g
-  x = x - (d & (h - (h >> m)))
+  if v < t:
+   y = (((x + w * o) << (v * B)) & a) | (ia >> ((t - v) * B))
+   d = (x | g) - y
+   h = d & g
+   x = x - (d & (h - (h >> m)))
  return (((((ia - o) | g) - x) & g).bit_length() - 1) // B
 
 def _mt(W, uw, uv, ans):
@@ -53,30 +57,31 @@ def _mt(W, uw, uv, ans):
   sL, sR = sR, sL
  rv = list(accumulate([x & vm for x in sR], max))
  bv, j = -1, len(sR) - 1
- rj = rv[j]
+ sj, rj = sR[j], rv[j]
  for x in sL:
   lv = x & vm
   if lv > bv:
    bv = lv
    if lv + rj > ans:
     r = w1 - x
-    if sR[j] >= r:
+    if sj >= r:
+     j -= 1
      while sR[j] >= r:
       j -= 1
-     rj = rv[j]
+     sj, rj = sR[j], rv[j]
      if lv + rj <= ans:
       continue
     ans = lv + rj
  return ans
 
-def S(rw, cwl, cvl, csv, fv, cb, best):
+def S(rw, cwl, cvl, csv, fv, cb, best, ub):
  nc = len(cwl)
  if (nc <= 30 and nc * rw > 120000 and nc * csv > 120000) or (nc * rw > 2000000 and nc * csv > 2000000):
   r = fv + _mt(rw, cwl, cvl, cb)
  elif nc * rw <= 2000000 and (nc * csv > 2000000 or rw <= csv):
-  r = fv + _sc(rw, cwl, cvl, csv)
+  r = fv + _sc(rw, cwl, cvl, csv, ub)
  else:
-  r = fv + _sv(rw, cwl, cvl, csv)
+  r = fv + _sv(rw, cwl, cvl, ub)
  return r if r > best else best
 
 def H(nums, p, end, W, ws, E):
@@ -155,7 +160,8 @@ def E(it, W):
  ub1 = b + 1 < n and r0 * it[b + 1][2] >= (best - pvb + 1) * it[b + 1][1]
  if not ub1 and (wb0 - r0) * vp > (pvb + vb0 - best - 1) * wp:
   return best
- ms = pvb * wb0 + r0 * vb0 - (best + 1) * wb0
+ lp_num = pvb * wb0 + r0 * vb0
+ ms = lp_num - (best + 1) * wb0
  if ms < 0:
   return best
  fv, rw = 0, W
@@ -248,7 +254,8 @@ def E(it, W):
   ns = {}
   exec(_R, ns)
   _s = ns['S']
- return _s(rw, cwl, cvl, csv, fv, cb, best)
+ ub = lp_num // wb0 - fv
+ return _s(rw, cwl, cvl, csv, fv, cb, best, ub if ub < csv else csv)
 
 def P(nums, T, t0=0, i=1, ans=None):
  global _h, _d
@@ -289,11 +296,11 @@ def P(nums, T, t0=0, i=1, ans=None):
 '''
 
 _D = '''
-_h = _ef = None
+_h = _ef = _cp = None
 _o40 = 0
 
 def D(nums, T, t0=0, i=1, ans=None, ef=None):
- global _h, _ef, _o40
+ global _h, _ef, _o40, _cp
  if ef is not None:
   _ef = ef
  if ans is None:
@@ -332,20 +339,37 @@ def D(nums, T, t0=0, i=1, ans=None, ef=None):
     ans[t] = str(x & 0x7FFF)
     continue
   ws = nums[p:i:2]
-  if N <= W and sum(ws) <= W:
+  if N >= 4096 and W > 1024:
+   if W >= N * 1000000000000 and max(ws) <= W:
+    ans[t] = str(sum(nums[p + 1:i:2]))
+    continue
+   if N <= W and sum(ws[:16]) <= W and sum(ws) <= W:
+    ans[t] = str(sum(nums[p + 1:i:2]))
+    continue
+   if _cp is None:
+    from itertools import compress as _cp
+   uf = list(map(W.__ge__, ws))
+   if sum(_cp(ws, uf)) <= W:
+    ans[t] = str(sum(_cp(nums[p + 1:i:2], uf)))
+    continue
+  elif N <= W and sum(ws) <= W:
    ans[t] = str(sum(nums[p + 1:i:2]))
    continue
-  if N >= 4096 and W > 1024:
-   if sum([w for w in ws if w <= W]) <= W:
-    ans[t] = str(sum([v for w, v in zip(ws, nums[p + 1:i:2]) if w <= W]))
-    continue
   if W <= 1024 and N > (W << 3):
    hw = W >> 1
-   bs, bl = [[] for _ in range(hw + 1)], [0] * (W + 1)
+   bs = [[] for _ in range(hw + 1)]
+   th = [0] * (hw + 1)
+   cp = [0] + [(W // w) << 1 for w in range(1, hw + 1)]
+   bl = [0] * (W + 1)
    for w, v in zip(ws, nums[p + 1:i:2]):
     if w <= hw:
-     if v:
-      bs[w].append(v)
+     if v > th[w]:
+      bw = bs[w]
+      bw.append(v)
+      if len(bw) >= cp[w]:
+       bw.sort(reverse=True)
+       del bw[cp[w] >> 1:]
+       th[w] = bw[-1]
     elif w <= W and v > bl[w]:
      bl[w] = v
    uw, uv = [], []
@@ -398,13 +422,21 @@ def D(nums, T, t0=0, i=1, ans=None, ef=None):
     _h = ns['H']
    ans[t] = str(_h(nums, p, i, W, ws, _ef))
  return ans
+'''
 
-def L(b):
- hd = b[:96].split()
+_L = '''
+def L(ch, lb, _R, _E, _D):
+ import gc
+ gc.disable()
+ hb = ch[0] if len(ch[0]) >= 96 or len(ch) == 1 else b''.join(ch)[:256]
+ hd = hb[:96].split()
  if len(hd) >= 3 and hd[0] == b'1':
   n0, w0 = int(hd[1]), int(hd[2])
-  if 1024 < w0 < 1000000 and n0 > w0 and len(b) > n0 * 18:
+  if 1024 < w0 < 1000000 and n0 > w0 and lb > n0 * 18:
+   b = ch[0] if len(ch) == 1 else b''.join(ch)
+   ch.clear()
    tks = b.split()
+   del b
    if len(tks) == 3 + (n0 << 1):
     dl, it = len(str(w0)), []
     ap = it.append
@@ -416,11 +448,17 @@ def L(b):
        v = int(tks[k + 1])
        if v:
         ap((v / w, w, v))
+    del tks
     if not it:
      return ['0']
     ns = {'_R': _R, '_D': ''}
     exec(_E, ns)
     return [str(ns['E'](it, w0))]
+   nums = list(map(int, tks))
+   del tks
+   ns = {'_R': _R, '_E': _E}
+   exec(_D, ns)
+   return ns['D'](nums, nums[0])
  import _json
  class _C:
   parse_float = float
@@ -433,10 +471,34 @@ def L(b):
  sc = _json.make_scanner(_C())
  tr = bytes.maketrans(bytes((32, 10, 13, 9)), b',,,,')
  try:
-  nums = sc((b'[' + b.strip().translate(tr) + b']').decode('latin1'), 0)[0]
- except (ValueError, StopIteration):
-  nums = list(map(int, b.split()))
- return D(nums, nums[0])
+  nc = len(ch)
+  for k in range(nc):
+   ch[k] = ch[k].translate(tr)
+  j0, j1 = 0, nc - 1
+  while j0 <= j1:
+   ch[j0] = ch[j0].lstrip(b',')
+   if ch[j0]:
+    break
+   j0 += 1
+  while j1 >= j0:
+   ch[j1] = ch[j1].rstrip(b',')
+   if ch[j1]:
+    break
+   j1 -= 1
+  ch[j0] = b'[' + ch[j0]
+  ch[j1] = ch[j1] + b']'
+  jb = b''.join(ch[j0:j1 + 1])
+  ch.clear()
+  s = jb.decode('latin1')
+  del jb
+  nums = sc(s, 0)[0]
+  del s
+ except (ValueError, StopIteration, IndexError):
+  src = jb if 'jb' in locals() else (s.encode('latin1') if 's' in locals() else b''.join(ch))
+  nums = [int(x) for x in src.strip(b'[]').split(b',') if x]
+ ns = {'_R': _R, '_E': _E}
+ exec(_D, ns)
+ return ns['D'](nums, nums[0])
 '''
 
 _F = '''
@@ -464,13 +526,36 @@ def F(nums, T, _R, _E, _D):
  return ans
 '''
 
-def G(b):
+def G(posix, fd, b):
+ sz = posix.fstat(fd).st_size
  lb = len(b)
- if lb > 131072:
-  ns = {'_R': _R, '_E': _E}
-  exec(_D, ns)
-  return ns['L'](b)
+ ch = None
+ if lb < sz <= 131072:
+  posix.lseek(fd, 0, 0)
+  b = posix.read(fd, sz)
+  if len(b) < sz:
+   q = [b]
+   rm = sz - len(b)
+   while rm > 0 and (c := posix.read(fd, rm)):
+    q.append(c)
+    rm -= len(c)
+   b = b''.join(q)
+  lb = len(b)
+ elif sz > 131072 or not sz:
+  ch = [b]
+  while c := posix.read(fd, 65536):
+   ch.append(c)
+   lb += len(c)
+  if lb <= 131072:
+   b = ch[0] if len(ch) == 1 else b''.join(ch)
+   ch = None
+ posix.close(fd)
+ if ch is not None:
+  ns = {}
+  exec(_L, ns)
+  return ns['L'](ch, lb, _R, _E, _D)
  nums = list(map(int, b.split()))
+ del b
  T = nums[0]
  if lb <= 1024 and T <= 16:
   ns = {}
@@ -489,33 +574,17 @@ for fn in posix.listdir('/input'):
  if fn[-3:] == '.in':
   break
 fd = posix.open('/input/' + fn, 0)
-sz = posix.fstat(fd).st_size
-if sz:
- b = posix.read(fd, sz if sz < 65536 else 65536)
- if len(b) < sz:
-  ch = [b]
-  rm = sz - len(b)
-  while rm > 0 and (c := posix.read(fd, rm if rm < 65536 else 65536)):
-   ch.append(c)
-   rm -= len(c)
-  b = b''.join(ch)
-else:
- ch = []
- while c := posix.read(fd, 65536):
-  ch.append(c)
- b = b''.join(ch)
-posix.close(fd)
-
+b = posix.read(fd, 513)
+while 0 < len(b) < 513 and (c := posix.read(fd, 513 - len(b))):
+ b += c
 ans = None
-if len(b) <= 512:
+if len(b) < 513:
  nums = list(map(int, b.split()))
  T = nums[0]
  if T <= 16:
-  i = 1
-  ans = ['0'] * T
+  i, ans = 1, ['0'] * T
   for t in range(T):
-   N = nums[i]
-   W = nums[i + 1]
+   N, W = nums[i], nums[i + 1]
    p = i + 2
    if N > 9:
     ans = None
@@ -525,24 +594,21 @@ if len(b) <= 512:
     s = [(0, 0)]
     for o in range(p, i, 2):
      w = nums[o]
-     if w <= W:
-      v = nums[o + 1]
-      if v:
-       s += [(xw + w, xv + v) for xw, xv in s if xw + w <= W]
+     if w <= W and (v := nums[o + 1]):
+      s += [(xw + w, xv + v) for xw, xv in s if xw + w <= W]
     ans[t] = str(max(v for _, v in s))
 if ans is None:
  ns = {'_R': _R}
  exec(_P, ns)
- ans = ns['G'](b)
+ ans = ns['G'](posix, fd, b)
+else:
+ posix.close(fd)
 
 ob = ('\n'.join(ans) + '\n').encode()
 posix.umask(0)
 ofd = posix.open('/output/' + fn[:-3] + '.out', 577, 420)
 mv = memoryview(ob)
-tot = len(ob)
-off = 0
-wr = posix.write
-while off < tot:
- off += wr(ofd, mv[off:])
+while mv:
+ mv = mv[posix.write(ofd, mv):]
 posix.close(ofd)
 posix._exit(0)
